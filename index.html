@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>فلکیات لیبارٹری — تعاملی تعلیمی ماحول</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #05070f;
+      --panel: rgba(13, 18, 36, 0.88);
+      --panel2: rgba(17, 23, 44, 0.94);
+      --border: rgba(96, 140, 230, 0.22);
+      --accent: #6ea8ff;
+      --accent2: #b388ff;
+      --gold: #ffd98a;
+      --text: #e8ecf8;
+      --muted: #8e9cc0;
+      --green: #4ade80;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      height: 100%; overflow: hidden; overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+    }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'Noto Nastaliq Urdu', serif;
+      direction: rtl;
+      line-height: 2.1;
+    }
+    button, input { font-family: inherit; }
+    button { touch-action: manipulation; }
+    input[type='range'] { touch-action: pan-x; }
+    @media (pointer: coarse) {
+      #moon-slider { top: -9px; height: 30px; }
+      #moon-slider::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
+      #moon-slider::-moz-range-thumb { width: 20px; height: 20px; }
+      #moon-speed { height: 26px; }
+      #moon-speed::-webkit-slider-thumb { width: 20px; height: 20px; }
+    }
+
+    /* ===== Layout ===== */
+    #viewer { position: fixed; inset: 0; z-index: 1; }
+    #viewer canvas { display: block; }
+
+    /* ===== Top Nav ===== */
+    #topnav {
+      position: fixed; top: 0; right: 0; left: 0; z-index: 30;
+      display: flex; align-items: center; gap: 10px;
+      padding: calc(10px + var(--safe-top)) calc(18px + var(--safe-right)) 6px calc(18px + var(--safe-left));
+      background: linear-gradient(180deg, rgba(6,9,20,0.9), rgba(6,9,20,0));
+      pointer-events: none;
+    }
+    #topnav > * { pointer-events: auto; }
+    #brand { display: flex; align-items: center; gap: 10px; color: var(--gold); font-size: 16px; }
+    #brand svg { width: 24px; height: 24px; }
+    .brand-sub { font-size: 10px; color: var(--muted); }
+    .spacer { flex: 1; }
+    .mode-btn {
+      background: rgba(18, 26, 50, 0.85); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 12px; padding: 5px 18px 1px;
+      font-size: 13.5px; line-height: 2.05; white-space: nowrap;
+      cursor: pointer; transition: all .2s; flex: 0 0 auto;
+    }
+    .mode-btn:hover { color: var(--text); border-color: var(--accent); }
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(110,168,255,0.25), rgba(179,136,255,0.25));
+      color: var(--text); border-color: var(--accent);
+    }
+    #mode-label { font-size: 11.5px; color: var(--muted); padding: 0 8px; }
+    .nav-btn {
+      background: rgba(18,26,50,0.85); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 12px; padding: 5px 14px 1px;
+      font-size: 12.5px; line-height: 2.05; white-space: nowrap;
+      cursor: pointer; transition: all .2s; flex: 0 0 auto;
+    }
+    .nav-btn:hover { color: var(--text); border-color: var(--accent); }
+    .nav-btn.active { color: var(--accent); border-color: var(--accent); }
+
+    /* ===== Left sidebar (layers) ===== */
+    #layers-sidebar {
+      position: fixed; top: 64px; right: 14px; bottom: 86px; width: 218px; z-index: 20;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 18px; backdrop-filter: blur(16px);
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s;
+    }
+    .fullscreen #layers-sidebar, .fullscreen #topnav { transform: translateX(120%); opacity: 0; pointer-events: none; }
+    .fullscreen #info-panel { transform: translateX(-120%); opacity: 0; pointer-events: none; }
+    #layers-head { padding: 14px 18px 8px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); }
+    #layer-list { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+    #layer-list::-webkit-scrollbar { width: 6px; }
+    #layer-list::-webkit-scrollbar-thumb { background: rgba(110,168,255,0.25); border-radius: 99px; }
+    .layer-item {
+      display: flex; align-items: center; gap: 10px;
+      background: none; border: none; color: var(--text);
+      font-size: 13px; padding: 7px 10px; border-radius: 10px;
+      cursor: pointer; transition: background .15s; text-align: right;
+    }
+    .layer-item:hover { background: rgba(110,168,255,0.08); }
+    .layer-item .sw {
+      width: 30px; height: 16px; border-radius: 99px;
+      background: rgba(120,140,180,0.3); position: relative; transition: background .2s; flex-shrink: 0;
+    }
+    .layer-item .sw::after {
+      content: ''; position: absolute; top: 2px; right: 2px;
+      width: 12px; height: 12px; border-radius: 50%; background: #dfe6f5; transition: transform .2s;
+    }
+    .layer-item.on .sw { background: var(--green); }
+    .layer-item.on .sw::after { transform: translateX(-14px); background: #06220f; }
+
+    /* ===== Right info panel ===== */
+    #info-panel {
+      position: fixed; top: 64px; left: 14px; bottom: 86px; width: 330px; z-index: 20;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 18px; backdrop-filter: blur(16px);
+      display: flex; flex-direction: column; overflow: hidden;
+      transform: translateX(-120%); opacity: 0; pointer-events: none;
+      transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .35s;
+    }
+    #info-panel.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+    #info-head {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 16px 18px 10px; border-bottom: 1px solid var(--border);
+    }
+    #info-title { font-size: 16px; color: var(--gold); line-height: 2; }
+    #info-close {
+      margin-right: auto; background: none; border: 1px solid var(--border);
+      color: var(--muted); border-radius: 9px; width: 30px; height: 30px; cursor: pointer; font-size: 14px;
+    }
+    #info-close:hover { color: var(--text); border-color: var(--accent); }
+    #info-body { flex: 1; overflow-y: auto; padding: 14px 18px 20px; }
+    #info-body::-webkit-scrollbar { width: 6px; }
+    #info-body::-webkit-scrollbar-thumb { background: rgba(110,168,255,0.25); border-radius: 99px; }
+    .info-sec { margin-bottom: 16px; }
+    .info-sec h4 { font-size: 12.5px; color: var(--accent2); margin-bottom: 5px; display: flex; gap: 7px; align-items: center; }
+    .info-sec h4::before { content: '◆'; font-size: 8px; color: var(--gold); }
+    #info-overview { font-size: 13.5px; line-height: 2.3; }
+    #info-notes { padding-right: 20px; }
+    #info-notes li { font-size: 12.5px; line-height: 2.3; color: var(--muted); margin-bottom: 4px; }
+    #info-related { display: flex; flex-wrap: wrap; gap: 7px; }
+    .rel-chip {
+      background: rgba(110,168,255,0.1); border: 1px solid var(--border);
+      color: var(--accent); border-radius: 99px; padding: 4px 14px;
+      font-size: 11.5px; cursor: pointer; transition: all .15s;
+    }
+    .rel-chip:hover { background: rgba(110,168,255,0.22); }
+    #info-next {
+      width: 100%; background: linear-gradient(135deg, rgba(110,168,255,0.2), rgba(179,136,255,0.2));
+      border: 1px solid var(--accent); color: var(--text);
+      border-radius: 12px; padding: 9px 16px; font-size: 13px; cursor: pointer; transition: all .2s;
+    }
+    #info-next:hover { background: rgba(110,168,255,0.35); }
+
+    /* ===== Bottom toolbar ===== */
+    #toolbar {
+      position: fixed; bottom: 14px; right: 0; left: 0; z-index: 25;
+      display: flex; justify-content: center; padding: 0 14px;
+      pointer-events: none;
+    }
+    #toolbar-inner {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 6px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 8px 12px;
+      backdrop-filter: blur(16px);
+      max-width: calc(100% - 28px); overflow-x: auto;
+      scrollbar-width: none;
+    }
+    #toolbar-inner::-webkit-scrollbar { display: none; }
+    .tb-group { display: flex; gap: 4px; align-items: center; padding: 0 6px; border-left: 1px solid var(--border); }
+    .tb-group:last-child { border-left: none; }
+    .tb-btn {
+      background: none; border: none; color: var(--muted);
+      font-size: 12px; padding: 6px 10px; border-radius: 9px;
+      cursor: pointer; white-space: nowrap; transition: all .15s;
+    }
+    .tb-btn:hover { color: var(--text); background: rgba(110,168,255,0.1); }
+    .tb-btn.active { color: var(--gold); background: rgba(255,217,138,0.12); }
+    .tb-icon { font-size: 13px; }
+
+    /* preset dropdown */
+    #preset-menu {
+      position: fixed; bottom: 70px; right: 50%; transform: translateX(50%);
+      background: var(--panel2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 8px; z-index: 40;
+      display: none; flex-direction: column; gap: 3px; min-width: 180px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    }
+    #preset-menu.open { display: flex; }
+    #preset-menu button {
+      background: none; border: none; color: var(--text);
+      font-size: 12.5px; padding: 8px 14px; border-radius: 9px; cursor: pointer; text-align: right;
+    }
+    #preset-menu button:hover { background: rgba(110,168,255,0.12); }
+
+    /* wb style popover */
+    #wb-style {
+      position: fixed; bottom: 70px; right: 50%; transform: translateX(50%);
+      background: var(--panel2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 14px; z-index: 40;
+      display: none; align-items: center; gap: 10px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    }
+    #wb-style.show { display: flex; }
+    [data-color] {
+      width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+    }
+    [data-color].sel { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.5); }
+    #wb-size { width: 90px; accent-color: var(--accent); }
+    #wb-style label { font-size: 11px; color: var(--muted); }
+
+    /* ===== tooltip ===== */
+    #tooltip3d {
+      position: fixed; z-index: 35; pointer-events: none;
+      background: var(--panel2); border: 1px solid var(--border);
+      color: var(--text); font-size: 12.5px;
+      border-radius: 9px; padding: 5px 12px; opacity: 0; transition: opacity .15s;
+      transform: translate(-50%, -160%);
+      box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+      white-space: nowrap;
+    }
+
+    /* geo result toast */
+    #geo-result {
+      position: fixed; top: 70px; right: 50%; transform: translateX(50%); z-index: 40;
+      background: var(--panel2); border: 1px solid var(--border);
+      color: var(--gold); font-size: 13px; border-radius: 12px;
+      padding: 8px 20px; opacity: 0; transition: opacity .25s; pointer-events: none;
+      max-width: 70%;
+    }
+    #geo-result.show { opacity: 1; }
+
+    /* ===== annotations ===== */
+    .ann-label {
+      position: absolute; pointer-events: auto;
+      background: rgba(13,18,36,0.92); border: 1px solid var(--border);
+      border-radius: 9px; padding: 4px 10px 2px;
+      font-size: 12px; color: var(--gold); cursor: grab;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      transition: opacity .2s;
+      max-width: 180px;
+    }
+    .ann-text { outline: none; min-width: 40px; display: inline-block; }
+    .ann-text:focus { color: #fff; }
+    .ann-del {
+      background: none; border: none; color: var(--muted);
+      font-size: 10px; cursor: pointer; padding: 0 3px;
+    }
+    .ann-del:hover { color: #ff7ea8; }
+
+    /* ===== fullscreen floating ===== */
+    #fs-exit {
+      position: fixed; top: calc(14px + var(--safe-top)); right: calc(14px + var(--safe-right)); z-index: 50;
+      background: var(--panel2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 12px; padding: 8px 18px;
+      font-size: 12.5px; cursor: pointer; display: none;
+    }
+    .fullscreen #fs-exit { display: block; }
+    .fullscreen #toolbar { justify-content: center; }
+
+    /* ===== book drawer ===== */
+    #book-drawer {
+      position: fixed; top: 0; bottom: 0; right: 0; width: min(400px, 92vw); z-index: 60;
+      background: var(--panel2); border-left: 1px solid var(--border);
+      padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);
+      transform: translateX(110%); transition: transform .35s cubic-bezier(.2,.8,.2,1);
+      display: flex; flex-direction: column;
+    }
+    #book-drawer.open { transform: translateX(0); }
+    #book-head {
+      display: flex; align-items: center; gap: 12px;
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+    }
+    #book-head h3 { font-size: 16px; color: var(--gold); }
+    #book-close { margin-right: auto; background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 9px; width: 36px; height: 36px; cursor: pointer; }
+    #book-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px; }
+    #book-body img {
+      width: 100%; border-radius: 10px; border: 1px solid var(--border);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    }
+    .book-nav { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 12px; }
+    .book-nav button {
+      background: rgba(110,168,255,0.12); border: 1px solid var(--border);
+      color: var(--text); border-radius: 9px; padding: 6px 16px; cursor: pointer; font-size: 12px;
+    }
+    .book-nav span { color: var(--muted); font-size: 11.5px; }
+    #book-chapters { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; }
+    #book-chapters button {
+      background: rgba(18,26,50,0.7); border: 1px solid var(--border);
+      color: var(--text); font-size: 12.5px; padding: 9px 14px; border-radius: 10px;
+      cursor: pointer; text-align: right;
+    }
+    #book-chapters button:hover { border-color: var(--accent); }
+    #book-chapters button.active { border-color: var(--gold); color: var(--gold); }
+
+    /* ===== loader ===== */
+    #loader {
+      position: fixed; inset: 0; z-index: 100; display: flex;
+      flex-direction: column; align-items: center; justify-content: center;
+      background: var(--bg); gap: 14px; transition: opacity .6s;
+    }
+    #loader.hide { opacity: 0; pointer-events: none; }
+    #loader .star { font-size: 40px; animation: spin 7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loader p { color: var(--muted); font-size: 13px; }
+
+    /* ===== Tabs ===== */
+    #tab-switch {
+      display: flex; gap: 3px; padding: 3px;
+      background: rgba(18, 26, 50, 0.85); border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    .nav-tab {
+      background: none; border: none; color: var(--muted);
+      font-size: 12.5px; padding: 4px 18px 2px; border-radius: 11px;
+      line-height: 2.05; white-space: nowrap; flex: 0 0 auto;
+      cursor: pointer; transition: all .2s;
+      display: inline-block; text-decoration: none; text-align: center;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active {
+      background: linear-gradient(135deg, rgba(110,168,255,0.28), rgba(179,136,255,0.28));
+      color: #fff; box-shadow: inset 0 0 0 1px rgba(110,168,255,0.35);
+    }
+    #moon-mode-group { display: none; gap: 6px; }
+    body.moon-tab #moon-mode-group { display: flex; }
+    body.moon-tab .mode-btn[data-mode], body.moon-tab #mode-label { display: none; }
+    body.moon-tab #viewer { visibility: hidden; }
+    body.moon-tab #layers-sidebar, body.moon-tab #info-panel, body.moon-tab #toolbar,
+    body.moon-tab #preset-menu, body.moon-tab #wb-style, body.moon-tab #tooltip3d,
+    body.moon-tab #geo-result { display: none !important; }
+
+    /* ===== Moon phases simulator ===== */
+    #moon-app { position: fixed; inset: 0; z-index: 2; display: none; }
+    body.moon-tab #moon-app { display: block; }
+    #moon-canvas { position: absolute; inset: 0; }
+    #moon-canvas canvas { display: block; }
+
+    /* timeline heading — اسی کے نیچے slider اور منازل کے نشان ہیں */
+    .mt-heading { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+    .mt-title { font-size: 11px; color: var(--gold); white-space: nowrap; }
+    .mt-title .t-short { display: none; }
+    .mt-now { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+    #moon-phase-ur { font-size: 16px; color: var(--gold); line-height: 1.9; white-space: nowrap; }
+    #moon-phase-en { font-size: 9.5px; color: var(--accent); direction: ltr; white-space: nowrap; }
+    .mt-now-meta { font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .mt-terms { padding: 3px 10px 1px; font-size: 10.5px; color: var(--muted); }
+    .mi-link {
+      margin-top: 12px; width: 100%;
+      background: rgba(255,217,138,0.1); border: 1px solid rgba(255,217,138,0.35);
+      color: var(--gold); border-radius: 11px; padding: 8px 12px; font-size: 12px; cursor: pointer;
+    }
+    .mi-link:hover { background: rgba(255,217,138,0.18); }
+
+    .moon-chip {
+      position: fixed; top: 78px; left: 50%; transform: translateX(-50%); z-index: 16;
+      background: rgba(10,14,28,0.72); border: 1px solid var(--border); color: var(--muted);
+      font-size: 10.5px; line-height: 2.15; padding: 3px 16px; border-radius: 99px;
+      backdrop-filter: blur(10px); pointer-events: none; white-space: nowrap;
+    }
+    #moon-earth-only { display: none; pointer-events: auto; }
+    body.moon-earth-mode #moon-earth-only { display: block; }
+    .moon-hz { background: none; border: none; color: var(--muted); font-size: 10.5px; cursor: pointer; padding: 0; }
+    .moon-hz.on { color: var(--gold); }
+    .moon-hz::before { content: '◉ '; font-size: 9px; }
+
+    /* «زمین سے مشاہدہ» — فضائی منظر کے اندر چھوٹا live inset */
+    #moon-pip {
+      position: fixed; top: 78px; right: calc(18px + var(--safe-right)); z-index: 16;
+      width: 216px; height: 204px; display: flex; flex-direction: column;
+      background: radial-gradient(circle at 50% 58%, rgba(28,40,68,0.8), rgba(6,9,18,0.94) 72%);
+      border: 1px solid rgba(110,168,255,0.28); border-radius: 16px; overflow: hidden;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+      backdrop-filter: blur(10px); pointer-events: none;
+    }
+    .mp-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
+      padding: 7px 12px 5px; border-bottom: 1px solid rgba(110,168,255,0.14);
+      background: rgba(8,12,24,0.5);
+    }
+    .mp-title { font-size: 11px; line-height: 1.9; color: var(--gold); white-space: nowrap; }
+    .mp-sub {
+      font-size: 7.5px; letter-spacing: .06em; color: var(--muted);
+      direction: ltr; white-space: nowrap;
+    }
+    #moon-pip-canvas { position: relative; flex: 1; min-height: 0; }
+    #moon-pip-canvas canvas { display: block; width: 100% !important; height: 100% !important; }
+    body.moon-earth-mode #moon-pip { display: none; }
+    body.fullscreen #moon-pip {
+      top: calc(78px + var(--safe-top)); right: calc(18px + var(--safe-right));
+      width: 216px; height: 204px;
+    }
+    body.fullscreen #moon-pip .mp-title { font-size: 11px; }
+    body.fullscreen #moon-pip .mp-sub { display: inline; }
+
+    #moon-bottom {
+      position: fixed; left: calc(18px + var(--safe-left)); right: calc(18px + var(--safe-right));
+      bottom: calc(14px + var(--safe-bottom)); z-index: 20;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+      backdrop-filter: blur(16px); padding: 10px 12px 8px 22px;
+    }
+    #moon-timeline-head { display: flex; align-items: center; gap: 14px; }
+    .mt-controls { margin-right: auto; display: flex; align-items: center; gap: 8px; }
+    .moon-btn {
+      background: rgba(18,26,50,0.9); border: 1px solid var(--border); color: var(--text);
+      border-radius: 10px; padding: 4px 16px 2px; font-size: 12px; cursor: pointer; transition: all .18s;
+    }
+    .moon-btn:hover { border-color: var(--accent); }
+    #moon-play.on { color: var(--gold); border-color: rgba(255,217,138,0.45); background: rgba(255,217,138,0.1); }
+    .mt-speed { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+    #moon-speed { width: 100px; accent-color: var(--gold); }
+    #moon-speed-out { min-width: 34px; color: var(--accent); }
+
+    /* ایک ہی لائن: منازل کے نشان، ان کے نام اور slider کا thumb سب ایک ہی محور پر */
+    #moon-track { position: relative; height: 58px; margin-top: 1px; }
+    #moon-markers {
+      position: absolute; top: 0; right: 30px; left: 30px; height: 55px;
+      pointer-events: none; z-index: 3;
+    }
+    #moon-markers::before {
+      content: ''; position: absolute; top: 5px; right: 0; left: 0; height: 2px; border-radius: 99px;
+      background: linear-gradient(90deg, rgba(255,217,138,0.5), rgba(110,168,255,0.35));
+    }
+    .phase-mark {
+      position: absolute; top: 0; transform: translateX(50%);
+      background: none; border: none; padding: 0; cursor: pointer; pointer-events: auto;
+      display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--muted);
+    }
+    .pm-dot {
+      width: 11px; height: 11px; border-radius: 50%; background: #141d33;
+      border: 2px solid #53658e; box-shadow: 0 0 0 3px rgba(5,7,15,0.9);
+      transition: all .2s;
+    }
+    .phase-mark:hover .pm-dot { border-color: var(--accent); }
+    .phase-mark:hover .pm-label { color: var(--text); }
+    .phase-mark.active .pm-dot {
+      background: var(--gold); border-color: #fff3cf;
+      box-shadow: 0 0 0 3px rgba(5,7,15,0.9), 0 0 14px rgba(255,217,138,0.8);
+    }
+    .phase-mark.active .pm-label { color: var(--gold); }
+    .pm-label { font-size: 10px; line-height: 1.9; white-space: nowrap; }
+
+    #moon-slider {
+      -webkit-appearance: none; appearance: none; display: block;
+      position: absolute; top: -5px; right: 30px; left: 30px; width: auto; margin: 0;
+      height: 22px; background: transparent; cursor: pointer; direction: rtl; z-index: 2;
+    }
+    #moon-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: transparent; }
+    #moon-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%;
+      background: var(--gold); border: 2px solid #fff3cf; box-shadow: 0 0 14px rgba(255,217,138,0.9);
+    }
+    #moon-slider::-moz-range-track { height: 4px; border-radius: 99px; background: transparent; }
+    #moon-slider::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--gold); border: 2px solid #fff3cf; box-shadow: 0 0 14px rgba(255,217,138,0.9); }
+
+    /* ===== Terminology modal ===== */
+    #moon-terms-modal {
+      position: fixed; inset: 0; z-index: 80; display: none;
+      align-items: center; justify-content: center;
+      padding: calc(24px + var(--safe-top)) calc(24px + var(--safe-right))
+               calc(24px + var(--safe-bottom)) calc(24px + var(--safe-left));
+      background: rgba(2,4,10,0.72); backdrop-filter: blur(6px);
+    }
+    #moon-terms-modal.open { display: flex; }
+    .mtm-card {
+      width: min(800px, 94vw); max-height: 86vh; max-height: 86dvh; display: flex; flex-direction: column;
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 20px;
+      box-shadow: 0 30px 90px rgba(0,0,0,0.6); overflow: hidden;
+    }
+    .mtm-head { display: flex; align-items: center; gap: 12px; padding: 15px 22px; border-bottom: 1px solid var(--border); }
+    .mtm-head h3 { font-size: 15px; color: var(--gold); }
+    .mtm-head button {
+      margin-right: auto; background: none; border: 1px solid var(--border);
+      color: var(--muted); border-radius: 9px; width: 36px; height: 36px; cursor: pointer;
+    }
+    .mtm-body {
+      overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      padding: 16px 22px 22px;
+    }
+    .mtm-body p { font-size: 12px; color: var(--muted); line-height: 2.1; }
+    .mtm-body h4 { font-size: 12.5px; color: var(--accent); margin: 18px 0 4px; }
+    .mtm-body table { width: 100%; min-width: 520px; border-collapse: collapse; margin: 8px 0 4px; font-size: 11.5px; }
+    .mtm-body th {
+      color: var(--accent); font-weight: 500; text-align: right; padding: 7px 10px;
+      border-bottom: 1px solid var(--border); font-size: 11px;
+    }
+    .mtm-body td { padding: 7px 10px; border-bottom: 1px solid rgba(96,140,230,0.1); line-height: 1.95; vertical-align: top; }
+    .mtm-body tr:last-child td { border-bottom: none; }
+    .mtm-body td.ur { color: var(--gold); white-space: nowrap; }
+    .mtm-body td.en { color: var(--text); direction: ltr; text-align: left; }
+    .mtm-body td.ref { color: var(--muted); white-space: nowrap; }
+    .mtm-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+    @media (max-width: 1100px) {
+      .mt-title .t-long { display: none; }
+      .mt-title .t-short { display: inline; }
+    }
+    @media (max-width: 1160px), (max-aspect-ratio: 3/2) {
+      #moon-bottom {
+        left: calc(10px + var(--safe-left)); right: calc(10px + var(--safe-right));
+        bottom: calc(10px + var(--safe-bottom)); padding: 8px 12px 6px 14px;
+      }
+      #moon-timeline-head { gap: 8px; }
+      #moon-markers { right: 16px; left: 16px; }
+      #moon-slider { right: 16px; left: 16px; }
+      .pm-label { font-size: 8px; }
+      .moon-chip { top: auto; bottom: 152px; left: 10px; transform: none; }
+      #moon-pip { top: calc(70px + var(--safe-top)); bottom: auto; right: calc(10px + var(--safe-right)); width: 200px; height: 188px; }
+      .mp-title { font-size: 10px; }
+      .mp-sub { display: none; }
+      .mt-now-meta, #moon-phase-en { display: none; }
+    }
+
+    @media (max-width: 1000px) {
+      #layers-sidebar { width: 180px; }
+      #info-panel { width: min(300px, calc(100vw - 28px)); }
+      #mode-label { display: none; }
+    }
+    @media (max-width: 900px) {
+      #topnav { gap: 6px; padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) 4px calc(12px + var(--safe-left)); }
+      .mode-btn { font-size: 12px; padding: 3px 13px 0; }
+      .nav-tab { font-size: 11.5px; padding: 3px 13px 1px; }
+      .nav-btn { font-size: 11px; padding: 3px 10px 0; }
+      .brand-sub { display: none; }
+      #brand { font-size: 15px; gap: 7px; }
+      #brand svg { width: 21px; height: 21px; }
+      #tab-switch { padding: 2px; }
+    }
+    @media (max-width: 720px) {
+      #topnav { gap: 5px; padding: calc(7px + var(--safe-top)) calc(9px + var(--safe-right)) 3px calc(9px + var(--safe-left)); }
+      .mode-btn { font-size: 10.5px; padding: 2px 9px 0; border-radius: 9px; }
+      .nav-tab { font-size: 10.5px; padding: 2px 9px 0; }
+      .nav-btn { font-size: 10px; padding: 2px 8px 0; border-radius: 9px; }
+      #brand { font-size: 0; gap: 0; }
+      #brand span { display: none; }
+      #brand svg { width: 19px; height: 19px; }
+      .mt-controls { gap: 6px; }
+      .mt-terms { padding: 2px 8px 0; font-size: 10px; }
+    }
+    @media (max-width: 620px) {
+      /* درمیانی چوڑائی: صرف منزل، تاکہ رفتار/بٹن ایک ہی سطر میں رہیں */
+      .mt-title { display: none; }
+    }
+    @media (max-width: 560px) {
+      #tab-switch { border-radius: 11px; }
+      .nav-tab { font-size: 10px; padding: 2px 7px 0; }
+      .mode-btn { font-size: 10px; padding: 2px 7px 0; }
+      #moon-speed { width: 70px; }
+      #moon-bottom { padding: 7px 10px 5px 12px; }
+      #moon-pip { width: 156px; height: 146px; top: calc(66px + var(--safe-top)); }
+      #moon-phase-ur { font-size: 14px; }
+    }
+    @media (max-height: 620px) and (orientation: landscape) {
+      /* بہت کم اونچائی والا لینڈ اسکیپ فون: inset کے لیے جگہ نہیں */
+      #moon-pip { display: none; }
+    }
+    @media (max-width: 520px) {
+      .phase-mark .pm-label { display: none; }
+      .phase-mark.active .pm-label { display: block; font-size: 9px; }
+      .phase-mark.active .pm-label {
+        text-shadow: 0 1px 4px #05070f, 0 0 9px #05070f, 0 0 3px #05070f;
+      }
+      #moon-markers { height: 44px; }
+      #moon-track { height: 49px; }
+    }
+    @media (max-width: 430px) {
+      #topnav { gap: 4px; padding: calc(6px + var(--safe-top)) calc(7px + var(--safe-right)) 3px calc(7px + var(--safe-left)); }
+      .nav-tab, .mode-btn { font-size: 9.5px; padding: 2px 5px 0; }
+      #brand { display: none; }
+      .mt-terms { width: 26px; padding: 2px 0 0; font-size: 0; }
+      .mt-terms::before { content: '؟'; font-size: 12px; }
+      /* بہت تنگ اسکرین: منزل اپنی پوری چوڑائی پر، کنٹرول نیچے والی سطر میں */
+      #moon-timeline-head { flex-wrap: wrap; }
+      .mt-heading { flex: 1 0 100%; gap: 10px; }
+      .mt-controls { margin-right: 0; width: 100%; }
+      .mt-title { display: inline; }
+      #moon-phase-ur { font-size: 15px; }
+      /* پوری چوڑائی والی سطر میں دن اور روشنی کا پیمانہ بھی دکھائیں */
+      .mt-now-meta { display: inline; font-size: 9.5px; }
+      .pm-label { font-size: 9px; }
+
+      /* inset چھوٹی اسکرین پر چوڑائی کے ساتھ سکڑے، تاکہ منظر نہ ڈھکے */
+      #moon-pip {
+        top: calc(62px + var(--safe-top));
+        right: calc(10px + var(--safe-right));
+        width: clamp(136px, 38vw, 156px);
+        height: clamp(126px, 35vw, 146px);
+      }
+      .mp-title { font-size: 10px; }
+      body.fullscreen #moon-pip {
+        top: calc(12px + var(--safe-top)); right: calc(10px + var(--safe-right));
+        width: clamp(136px, 38vw, 156px); height: clamp(126px, 35vw, 146px);
+      }
+      body.fullscreen #moon-pip .mp-sub { display: none; }
+      /* fullscreen میں بند کرنے کا بٹن بائیں، inset دائیں — دونوں نہ ٹکرائیں */
+      body.fullscreen #fs-exit {
+        left: calc(10px + var(--safe-left)); right: auto;
+        top: calc(10px + var(--safe-top));
+        padding: 6px 11px; font-size: 11px;
+      }
+
+      #moon-bottom { bottom: calc(10px + var(--safe-bottom)); }
+      #moon-terms-modal {
+        padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right))
+                 calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+      }
+      .mtm-card { width: calc(100vw - 16px); max-height: 90dvh; border-radius: 14px; }
+      .mtm-head { padding: 11px 14px; gap: 8px; }
+      .mtm-head h3 { font-size: 13.5px; }
+      .mtm-head button { width: 36px; height: 36px; }
+      .mtm-body { padding: 12px 14px 16px; }
+      .mtm-body p, .mtm-foot { font-size: 11.5px; }
+      .mtm-body table { font-size: 10.5px; min-width: 540px; }
+      .mtm-body td.ur { white-space: normal; }
+    }
+    @media (max-width: 380px) {
+      #fs-btn { display: none; }
+      #moon-speed { width: 56px; }
+      #moon-speed-out { display: none; }
+      .mt-controls { gap: 4px; }
+      #moon-play, #moon-reset { padding: 4px 11px 2px; font-size: 11px; }
+      .mt-terms { width: 26px; padding: 2px 0 0; font-size: 0; }
+    }
+    @media (max-width: 340px) {
+      /* سب سے چھوٹی اسکرین: صرف منزل اور مہینے کا عنوان — بھیڑ نہ ہو */
+      .mt-now-meta { display: none; }
+    }
+    @media (max-width: 760px) {
+      #layers-sidebar { top: 54px; bottom: 120px; width: 160px; }
+      #info-panel { top: 54px; bottom: 120px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewer"></div>
+
+  <nav id="topnav">
+    <div id="brand">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.6" fill="#ffd98a"/><circle cx="12" cy="12" r="10" stroke="#6ea8ff" stroke-width="1.1" stroke-dasharray="2 3"/></svg>
+      <span>علمِ فلکیات</span>
+      <span class="brand-sub">تعاملی فلکیاتی لیبارٹری</span>
+    </div>
+    <div class="spacer"></div>
+    <div id="tab-switch">
+      <button class="nav-tab active" data-tab="globe">زمین و نظام محدد</button>
+      <button class="nav-tab" data-tab="moon">چاند کی منازل</button>
+      <a class="nav-tab nav-link" href="eclipse.html">گرہن</a>
+    </div>
+    <div class="spacer"></div>
+    <span id="mode-label">فلکی نظام — کروی نظامِ محدد</span>
+    <button class="mode-btn active" data-mode="spherical">فلکی نظام</button>
+    <button class="mode-btn" data-mode="equatorial">استوائی نظام</button>
+    <div id="moon-mode-group">
+      <button class="mode-btn active" data-moon-mode="space">فضائی منظر</button>
+      <button class="mode-btn" data-moon-mode="earth">زمین سے مشاہدہ</button>
+    </div>
+    <button class="nav-btn" id="fs-btn">تمام اسکرین</button>
+  </nav>
+
+  <!-- layers sidebar -->
+  <aside id="layers-sidebar">
+    <div id="layers-head">تعاملی تہیں — سوئچ دبا کر آن/آف کریں</div>
+    <div id="layer-list"></div>
+  </aside>
+
+  <!-- info panel -->
+  <aside id="info-panel">
+    <div id="info-head">
+      <h3 id="info-title">موضوع</h3>
+      <button id="info-close">✕</button>
+    </div>
+    <div id="info-body">
+      <div class="info-sec"><h4>تعارف</h4><p id="info-overview"></p></div>
+      <div class="info-sec"><h4>اہم نکات</h4><ul id="info-notes"></ul></div>
+      <div class="info-sec"><h4>متعلقہ موضوعات</h4><div id="info-related"></div></div>
+      <button id="info-next"></button>
+    </div>
+  </aside>
+
+  <!-- bottom toolbar -->
+  <div id="toolbar">
+    <div id="toolbar-inner">
+      <div class="tb-group">
+        <button class="tb-btn" id="preset-btn">کیمرہ ▾</button>
+        <button class="tb-btn active" id="spin-btn">گردش</button>
+      </div>
+      <div class="tb-group">
+        <button class="tb-btn" data-tool="angle">زاویہ</button>
+        <button class="tb-btn" data-tool="distance">فاصلہ</button>
+        <button class="tb-btn" data-tool="greatcircle">دائرہ عظیم</button>
+        <button class="tb-btn" data-tool="bearing">سمت</button>
+        <button class="tb-btn" id="tool-label">لیبل</button>
+      </div>
+      <div class="tb-group">
+        <button class="tb-btn" data-tool="pen">قلم</button>
+        <button class="tb-btn" data-tool="highlighter">ہائی لائٹر</button>
+        <button class="tb-btn" data-tool="arrow">تیر</button>
+        <button class="tb-btn" data-tool="line">خط</button>
+        <button class="tb-btn" data-tool="circle">دائرہ</button>
+        <button class="tb-btn" data-tool="rect">مستطیل</button>
+        <button class="tb-btn" data-tool="text">متن</button>
+        <button class="tb-btn" id="wb-undo">واپس</button>
+        <button class="tb-btn" id="wb-redo">دوبارہ</button>
+        <button class="tb-btn" id="wb-clear">صاف</button>
+      </div>
+      <div class="tb-group">
+        <button class="tb-btn" id="book-btn">اصل کتاب</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="preset-menu">
+    <button data-preset="default">عمومی منظر</button>
+    <button data-preset="north">قطبِ شمالی</button>
+    <button data-preset="south">قطبِ جنوبی</button>
+    <button data-preset="equator">خط استوا کا منظر</button>
+    <button data-preset="meridian">نصف النہار کا منظر</button>
+    <button data-preset="celestial">فلکی کرہ کا منظر</button>
+  </div>
+
+  <div id="wb-style">
+    <label>رنگ:</label>
+    <button data-color="#ffd166" class="sel"></button>
+    <button data-color="#ff7ea8"></button>
+    <button data-color="#6ee7b7"></button>
+    <button data-color="#6ea8ff"></button>
+    <button data-color="#ffffff"></button>
+    <label>موٹائی:</label>
+    <input type="range" id="wb-size" min="1" max="8" step="0.5" value="3" />
+  </div>
+
+  <div id="tooltip3d"></div>
+  <div id="geo-result"></div>
+  <button id="fs-exit">تمام اسکرین بند کریں</button>
+
+  <!-- ===== Moon phases simulator (tab) ===== -->
+  <div id="moon-app">
+    <div id="moon-canvas"></div>
+
+    <!-- live inset: زمین سے چاند کا منظر (اسی ٹائم لائن سے چلتا ہے) -->
+    <div id="moon-pip" role="img" aria-label="زمین سے چاند کا منظر — View from the Earth">
+      <div class="mp-head">
+        <span class="mp-title">زمین سے مشاہدہ</span>
+        <span class="mp-sub">View from the Earth</span>
+      </div>
+      <div id="moon-pip-canvas"></div>
+    </div>
+
+    <div id="moon-earth-only" class="moon-chip">
+      <button id="moon-horizon" class="moon-hz on">افق و منظرِ زمین</button>
+    </div>
+
+    <!-- bottom timeline -->
+    <section id="moon-bottom">
+      <div id="moon-timeline-head">
+        <div class="mt-heading">
+          <span class="mt-title"><span class="t-long">ایک مکمل قمری مہینہ — ۲۹٫۵۳ دن</span><span class="t-short">قمری مہینہ — ۲۹٫۵۳ دن</span></span>
+          <span class="mt-now">
+            <span id="moon-phase-ur">محاق</span>
+            <span id="moon-phase-en">New Moon</span>
+            <span class="mt-now-meta"><span id="moon-day">قمری دن: ۰٫۰ / ۲۹٫۵۳</span> · <span id="moon-illum">۰٫۰٪</span> روشن</span>
+          </span>
+        </div>
+        <div class="mt-controls">
+          <button id="moon-play" class="moon-btn">▶ چلائیں</button>
+          <button id="moon-reset" class="moon-btn">ری سیٹ</button>
+          <label class="mt-speed">رفتار
+            <input type="range" id="moon-speed" min="0.15" max="4" step="0.05" value="1" />
+            <span id="moon-speed-out">۱٫۰×</span>
+          </label>
+          <button id="moon-terms-btn" class="moon-btn mt-terms">اصطلاحات</button>
+        </div>
+      </div>
+      <div id="moon-track">
+        <div id="moon-markers"></div>
+        <input type="range" id="moon-slider" min="0" max="29.53" step="0.005" value="0" />
+      </div>
+    </section>
+  </div>
+
+  <!-- terminology mapping modal -->
+  <div id="moon-terms-modal">
+    <div class="mtm-card">
+      <div class="mtm-head">
+        <h3>کتاب کی اصطلاحات — «درسِ فلکیات»</h3>
+        <button id="moon-terms-close">✕</button>
+      </div>
+      <div class="mtm-body">
+        <p>ذیل کی جدول اسی کتاب سے لی گئی ہے جو اس پلیٹ فارم کی بنیاد ہے۔ چاند کی منازل کے نام، ترتیب اور تقسیم کتاب کے باب دوم (نظام شمسی، ص ۵۰–۵۴) کے مطابق رکھی گئی ہے۔</p>
+        <table>
+          <thead><tr><th>انگریزی اصطلاح</th><th>کتاب کی اردو اصطلاح</th><th>حوالہ</th><th>وضاحت</th></tr></thead>
+          <tbody id="moon-terms-body"></tbody>
+        </table>
+        <h4>کتاب کی ترتیب کے مطابق منازل (حساب شدہ دن — اوسط قمری مہینہ)</h4>
+        <table>
+          <thead><tr><th>دن</th><th>اردو نام</th><th>انگریزی نام</th><th>حالت</th></tr></thead>
+          <tbody id="moon-phases-body"></tbody>
+        </table>
+        <p class="mtm-foot">نوٹ: روشن اور تاریک حصے حقیقی سہ جہتی جیومیٹری (سورج کی متوازی روشنی) سے بنائے جاتے ہیں، اسکرپٹ شدہ تصویروں سے نہیں۔ کتاب میں قمری مہینہ کبھی ۲۹ اور کبھی ۳۰ دن کا بتایا گیا ہے؛ سمیولیٹر اوسط ۲۹٫۵۳ دن استعمال کرتا ہے۔</p>
+        <button id="moon-open-book" class="mi-link">اصل صفحات دیکھیں — ص ۵۱–۵۴</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- book drawer -->
+  <aside id="book-drawer">
+    <div id="book-head">
+      <h3>درسِ فلکیات — اصل کتاب</h3>
+      <button id="book-close">✕</button>
+    </div>
+    <div id="book-chapters"></div>
+    <div id="book-body"></div>
+  </aside>
+
+  <div id="loader">
+    <div class="star">✦</div>
+    <p>فلکیات لیبارٹری تیار ہو رہی ہے...</p>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
