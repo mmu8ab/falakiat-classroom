@@ -20,9 +20,6 @@ const SUN_DIR = new THREE.Vector3(-1, 0, 0)
 
 const $ = id => document.getElementById(id)
 
-const URD = '۰۱۲۳۴۵۶۷۸۹'
-const urNum = (n, d = 1) => n.toFixed(d).replace(/\d/g, x => URD[+x]).replace('.', '٫')
-
 export function createMoonSim(container) {
   const state = {
     day: 0, playing: false, speed: 1,      // speed: lunar days per second
@@ -421,8 +418,8 @@ export function createMoonSim(container) {
     const ph = phaseFor(day)
 
     ui.slider.value = day
-    ui.dayOut.textContent = `قمری دن: ${urNum(day)} / ${urNum(SYNODIC, 2)}`
-    ui.illumOut.textContent = `${urNum(illum)}٪`
+    ui.dayOut.textContent = `قمری دن: ${day.toFixed(1)} / ${SYNODIC.toFixed(2)}`
+    ui.illumOut.textContent = `${illum.toFixed(1)}٪`
     ui.phaseUr.textContent = ph.urdu
     ui.phaseEn.textContent = ph.english
     pipEl.setAttribute('aria-label', `زمین سے چاند کا منظر — ${ph.urdu} (${ph.english})`)
@@ -444,7 +441,7 @@ export function createMoonSim(container) {
   ui.resetBtn.addEventListener('click', () => setDay(0, true))
   ui.speed.addEventListener('input', () => {
     state.speed = parseFloat(ui.speed.value)
-    ui.speedOut.textContent = `${urNum(state.speed, 1)}×`
+    ui.speedOut.textContent = `${state.speed.toFixed(1)}×`
   })
   for (const b of ui.modeBtns) {
     b.addEventListener('click', () => setMode(b.dataset.moonMode))
@@ -485,7 +482,7 @@ export function createMoonSim(container) {
   function frameSpace() {
     const aspect = Math.max(0.42, innerWidth / innerHeight)
     const fullscreen = document.body.classList.contains('fullscreen')
-    // پورے منظر (سورج سے چاند تک) کی چوڑائی ≈ ۴۵ دنیائی اکائیاں۔
+    // پورے منظر (سورج سے چاند تک) کی چوڑائی ≈ 45 دنیائی اکائیاں۔
     // تنگ/عمودی اسکرین پر کیمرہ اسی حساب سے پیچھے جاتا ہے تاکہ مدار اور
     // دونوں سرے (سورج/چاند) کناروں سے نہ کٹیں۔
     const sceneFit = 21.5 / (Math.tan(THREE.MathUtils.degToRad(spaceCam.fov / 2)) * aspect)
@@ -566,7 +563,7 @@ export function createMoonSim(container) {
   // initial
   setMode('space')
   setDay(0)
-  ui.speedOut.textContent = `${urNum(state.speed, 1)}×`
+  ui.speedOut.textContent = `${state.speed.toFixed(1)}×`
   syncPlayBtn()
 
   return {

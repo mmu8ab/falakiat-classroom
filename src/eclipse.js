@@ -1,8 +1,8 @@
 // eclipse.js — سورج گرہن اور چاند گرہن (Urdu-first teaching diagram)
-// کتاب: «درسِ فلکیات» — چاند گرہن، ص ۵۷؛ منازلِ قمر، ص ۵۰–۵۴
+// کتاب: «درسِ فلکیات» — چاند گرہن، ص 57؛ منازلِ قمر، ص 50–54
 //
 // خاکہ: زمین مرکز میں، سورج بائیں طرف۔ مستویِ دائرۃ البروج = xz مستوی۔
-// چاند کا مدار اسی مستوی سے ۵٫۱۴۵° جھکا ہوا ہے؛ عقدین وہ نقطے ہیں جہاں
+// چاند کا مدار اسی مستوی سے 5.145° جھکا ہوا ہے؛ عقدین وہ نقطے ہیں جہاں
 // مدار مستوی کو کاٹتا ہے۔ سورج کی روشنی متوازی ہے (سمت +x)، اسی لیے
 // سائے بھی +x کے متوازی ہیں۔
 import * as THREE from 'three'
@@ -28,16 +28,14 @@ const EARTH_SHADOW_LEN = ORBIT_R * 1.2
 const MOON_BEAM_LEN = ORBIT_R * 1.45
 
 // حقیقی گرہن کی حدیں (سورج/چاند کے زاویوں کے حساب سے)
-const SOLAR_NODE_LIMIT = 17 // سورج عقدہ سے ≈ ۱۷° کے اندر
-const LUNAR_NODE_LIMIT = 11 // ≈ ۱۱° کے اندر
-const SOLAR_LAT_LIMIT = 1.5 // چاند کا عرض ≈ ۱٫۵°
-const LUNAR_LAT_LIMIT = 1.0 // ≈ ۱°
+const SOLAR_NODE_LIMIT = 17 // سورج عقدہ سے ≈ 17° کے اندر
+const LUNAR_NODE_LIMIT = 11 // ≈ 11° کے اندر
+const SOLAR_LAT_LIMIT = 1.5 // چاند کا عرض ≈ 1.5°
+const LUNAR_LAT_LIMIT = 1.0 // ≈ 1°
 const SOLAR_ELONG = 1.6 // محاق کے قریب (ڈگری)
 const LUNAR_ELONG = 2.0 // بدر کے قریب (ڈگری)
 
 const DAY_SPEED = 4 // قمری دن فی سیکنڈ (تیز رفتار خاکہ)
-const URD = '۰۱۲۳۴۵۶۷۸۹'
-const urNum = (n, d = 1) => n.toFixed(d).replace(/\d/g, x => URD[+x]).replace('.', '٫')
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const $ = id => document.getElementById(id)
 
@@ -159,7 +157,7 @@ function makeLabel(text, pos, color, px = 34) {
 export async function createEclipseSim(container) {
   const state = {
     day: 0,
-    season: 90,      // عام مہینہ: سورج عقدہ سے ۹۰° دور
+    season: 90,      // عام مہینہ: سورج عقدہ سے 90° دور
     tilt: true,
     playing: false,
   }
@@ -817,13 +815,13 @@ export async function createEclipseSim(container) {
 
     ui.day.value = state.day
     ui.season.value = state.season
-    ui.dayOut.textContent = `${urNum(state.day)} / ${urNum(SYNODIC, 2)}`
-    ui.dayOut2.textContent = `${urNum(state.day)} / ${urNum(SYNODIC, 2)}`
-    ui.seasonDeg.textContent = `${urNum(state.season, 0)}°`
+    ui.dayOut.textContent = `${state.day.toFixed(1)} / ${SYNODIC.toFixed(2)}`
+    ui.dayOut2.textContent = `${state.day.toFixed(1)} / ${SYNODIC.toFixed(2)}`
+    ui.seasonDeg.textContent = `${state.season.toFixed(0)}°`
     ui.latOut.textContent = absB < 0.05
-      ? '۰٫۰°'
-      : `${beta > 0 ? 'شمال' : 'جنوب'} ${urNum(absB, 1)}°`
-    ui.nodeOut.textContent = `${urNum(seasonDist, 0)}°`
+      ? '0.0°'
+      : `${beta > 0 ? 'شمال' : 'جنوب'} ${absB.toFixed(1)}°`
+    ui.nodeOut.textContent = `${seasonDist.toFixed(0)}°`
     ui.seasonOut.textContent = !state.tilt ? 'ہر ماہ' : inSeason ? 'گرہن' : 'عام'
     ui.phase.textContent = phase.short || phase.urdu
 
@@ -862,7 +860,7 @@ export async function createEclipseSim(container) {
     state.playing = false
     syncPlay()
     ui.tilt.checked = state.tilt
-    ui.tiltOut.textContent = state.tilt ? '۵٫۱°' : '۰°'
+    ui.tiltOut.textContent = state.tilt ? '5.1°' : '0°'
     clearChips()
     updateScene()
     renderUI()

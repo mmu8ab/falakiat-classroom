@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { R, ll2v, circleInPlane } from './globe.js'
 
-const URDU_DEG = d => `${d.toFixed(1)}°`
+const fmtDeg = d => `${d.toFixed(1)}°`
 
 // ================= GEOMETRY TOOLS =================
 export class GeoTools {
@@ -120,8 +120,8 @@ export class GeoTools {
       arcPts.push(B.clone().add(q))
     }
     this.temp.push(this._line(arcPts, 0xff9f6a))
-    this._addLabel(B.clone().normalize().multiplyScalar(R * 1.14), `زاویہ: ${URDU_DEG(ang)}`, '#ffd166')
-    if (this.onResult) this.onResult(`زاویہ (B پر): ${URDU_DEG(ang)}`)
+    this._addLabel(B.clone().normalize().multiplyScalar(R * 1.14), `زاویہ: ${fmtDeg(ang)}`, '#ffd166')
+    if (this.onResult) this.onResult(`زاویہ (B پر): ${fmtDeg(ang)}`)
   }
 
   _measureDistance(P1, P2) {
@@ -130,8 +130,8 @@ export class GeoTools {
     const km = THREE.MathUtils.radToDeg(ang) * Math.PI / 180 * 6371
     this.temp.push(this._line(this._greatCircleSegment(P1, P2, R, 0.012), 0x6ee7b7))
     const mid = this._greatCircleSegment(P1, P2, R, 0.012)[Math.floor(72 / 2)]
-    this._addLabel(mid, `فاصلہ: ${Math.round(km).toLocaleString('ur-PK')} کلومیٹر`, '#6ee7b7')
-    if (this.onResult) this.onResult(`دائرہ عظیم فاصلہ: ${Math.round(km).toLocaleString('ur-PK')} کلومیٹر`)
+    this._addLabel(mid, `فاصلہ: ${Math.round(km).toLocaleString('en-US')} کلومیٹر`, '#6ee7b7')
+    if (this.onResult) this.onResult(`دائرہ عظیم فاصلہ: ${Math.round(km).toLocaleString('en-US')} کلومیٹر`)
   }
 
   _measureBearing(P1, P2) {
@@ -158,8 +158,8 @@ export class GeoTools {
     cone.position.copy(seg[1])
     cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize())
     this.temp.push(cone)
-    this._addLabel(P1.clone().normalize().multiplyScalar(R * 1.16), `سمت: ${URDU_DEG(brg)} (شمال سے)`, '#ff9f6a')
-    if (this.onResult) this.onResult(`ابتدائی سمت (bearing): ${URDU_DEG(brg)} — شمال سے مشرق کی طرف`)
+    this._addLabel(P1.clone().normalize().multiplyScalar(R * 1.16), `سمت: ${fmtDeg(brg)} (شمال سے)`, '#ff9f6a')
+    if (this.onResult) this.onResult(`ابتدائی سمت (bearing): ${fmtDeg(brg)} — شمال سے مشرق کی طرف`)
   }
 
   _drawGreatCircle(P1, P2) {

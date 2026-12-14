@@ -11,8 +11,6 @@ import equatorialContent from './content/equatorial.json'
 
 const CONTENT = { spherical: sphericalContent, equatorial: equatorialContent }
 const $ = id => document.getElementById(id)
-const URD = '۰۱۲۳۴۵۶۷۸۹'
-const urNum = (n, d = 1) => n.toFixed(d).replace(/\d/g, x => URD[+x]).replace('.', '٫')
 
 const app = {
   world: null, layers: new Map(),           // id -> {def, built:{group,hitMeshes}, visible, opacityTarget}
@@ -381,7 +379,6 @@ function onResize() {
 
 // ============ book drawer ============
 let bookChapter = 0, bookPage = 22
-const URDU_NUM = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d])
 
 function initBook() {
   const chaps = $('book-chapters')
@@ -406,7 +403,7 @@ function renderBook() {
     <img src="./pages/page_${String(bookPage).padStart(3, '0')}.jpg" alt="صفحہ ${bookPage}" />
     <div class="book-nav">
       <button id="bk-prev" ${bookPage <= p0 ? 'disabled' : ''}>پچھلا</button>
-      <span>صفحہ ${URDU_NUM(bookPage)} / ${URDU_NUM(p1)}</span>
+      <span>صفحہ ${bookPage} / ${p1}</span>
       <button id="bk-next" ${bookPage >= p1 ? 'disabled' : ''}>اگلا</button>
     </div>`
   $('book-body').scrollTop = 0
@@ -424,7 +421,7 @@ function openMoonTerms() {
       `<tr><td class="en">${t.english}</td><td class="ur">${t.urdu}</td><td class="ref">${t.ref}</td><td>${t.note}</td></tr>`
     ).join('')
     $('moon-phases-body').innerHTML = MOON.phases.map(p =>
-      `<tr><td>${urNum(p.day, 1)}</td><td class="ur">${p.urdu}</td><td class="en">${p.english}</td><td>${p.trend}</td></tr>`
+      `<tr><td>${p.day.toFixed(1)}</td><td class="ur">${p.urdu}</td><td class="en">${p.english}</td><td>${p.trend}</td></tr>`
     ).join('')
   }
   $('moon-terms-modal').classList.add('open')
