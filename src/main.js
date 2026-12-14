@@ -22,7 +22,8 @@ const app = {
 
 // ============ boot ============
 async function boot() {
-  await document.fonts.ready
+  // فونٹ لوڈ ہونے کا انتظار کریں، مگر نیٹ ورک سست ہو تو زیادہ دیر نہ رکیں
+  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))])
   const world = createWorld($('viewer'))
   app.world = world
 
